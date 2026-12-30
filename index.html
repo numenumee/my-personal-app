@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Manga Shelf">
+<link rel="manifest" href="./manifest.json">
+<title>Manga Shelf</title>
+<style>
+:root{color-scheme:dark;--bg:#111;--panel:#1d1d1f;--muted:#999;--line:#333;--accent:#e7e7e7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;border:1px solid #444;background:#292929;border-radius:12px;padding:11px 14px}
+button:active{opacity:.7}.top{position:sticky;top:0;z-index:3;background:#111e;backdrop-filter:blur(14px);padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);font-size:12px;margin-top:4px}
+main{padding:16px 14px calc(30px + env(safe-area-inset-bottom));max-width:900px;margin:auto}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:18px}.actions button{min-height:52px}
+.primary{background:#eee;color:#111;border-color:#eee;font-weight:650}.wide{grid-column:1/-1}
+input[type=file]{display:none}.hint{font-size:12px;color:#aaa;line-height:1.6;margin:12px 2px 20px}
+.sectionhead{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 10px}.sectionhead h2{font-size:15px;margin:0}
+#books{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.book{min-width:0;background:var(--panel);border:1px solid #303030;border-radius:12px;overflow:hidden;position:relative}
+.cover{height:150px;background:#252525;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cover img{width:100%;height:100%;object-fit:contain}.cover .placeholder{font-size:38px;color:#666}
+.bookinfo{padding:9px}.booktitle{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bookmeta{font-size:11px;color:#aaa;margin-top:5px}
+.bookbuttons{display:flex;gap:5px;margin-top:8px}.bookbuttons button{padding:6px 8px;font-size:11px;flex:1}
+.empty{grid-column:1/-1;text-align:center;color:#888;padding:45px 10px;border:1px dashed #444;border-radius:14px;line-height:1.7}
+#reader{position:fixed;inset:0;background:#050505;z-index:10;display:none;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.readerbar{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:#111d}
+.readerbar button{padding:7px 11px;border:0;background:#292929}.readertitle{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 10px;flex:1;text-align:center}
+.pagearea{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y}
+#pageImage{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.readerfoot{height:54px;flex:none;display:flex;align-items:center;justify-content:center;gap:18px;background:#111d}
+.readerfoot button{min-width:55px}.counter{font-size:12px;color:#ccc;min-width:90px;text-align:center}
+#toast{position:fixed;bottom:calc(24px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#eee;color:#111;padding:10px 15px;border-radius:20px;font-size:13px;z-index:30;display:none;max-width:90%;text-align:center}
+#progress{height:3px;background:#333}.bar{height:3px;background:#eee;width:0}
+@media(min-width:650px){#books{grid-template-columns:repeat(5,minmax(0,1fr))}.cover{height:190px}}
+</style>
+</head>
+<body>
+<header class="top"><div><h1>Manga Shelf</h1><div class="sub">自分専用漫画ビューア · v0.1</div></div><button id="refreshBtn">更新</button></header>
+<main>
+  <div class="actions">
+    <button class="primary" id="folderBtn">📁 フォルダを読み込む</button>
+    <button id="filesBtn">画像を複数選択</button>
+    <button class="wide" id="archiveBtn">📦 ZIP / CBZを読み込む</button>
+  </div>
+  <input id="folderInput" type="file" accept="image/*" multiple webkitdirectory directory>
+  <input id="filesInput" type="file" accept="image/*" multiple>
+  <input id="archiveInput" type="file" accept=".zip,.cbz,application/zip,application/x-cbz">
+  <p class="hint">iCloud Driveのファイルも、iOSのファイル選択画面から選べます。読み込んだ画像はこの端末のブラウザ内に保存されます。ファイル自体を外部サーバーへ送信することはありません。</p>
+  <div class="sectionhead"><h2>本棚</h2><span class="sub" id="bookCount">0作品</span></div>
+  <section id="books"><div class="empty">まだ作品がありません。<br>上のボタンから画像フォルダやCBZを読み込んでください。</div></section>
+</main>
+<section id="reader">
+  <div class="readerbar"><button id="closeReader">閉じる</button><div class="readertitle" id="readerTitle"></div><button id="readerMenu">設定</button></div>
+  <div class="pagearea" id="pageArea"><img id="pageImage" alt="漫画ページ"></div>
+  <div id="progress"><div class="bar" id="progressBar"></div></div>
+  <div class="readerfoot"><button id="prevPage">‹ 前へ</button><div class="counter" id="pageCounter">0 / 0</div><button id="nextPage">次へ ›</button></div>
+</section>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+const DB_NAME='manga-shelf-db', DB_VERSION=1, STORE='books';
+let db, currentBook=null, currentIndex=0, currentUrls=[], touchStartX=0, touchStartY=0;
+const $=id=>document.getElementById(id);
+function toast(msg){const el=$('toast');el.textContent=msg;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',2600)}
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id'})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+function tx(mode='readonly'){return db.transaction(STORE,mode).objectStore(STORE)}
+function getAll(){return new Promise((res,rej)=>{const r=tx().getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function saveBook(book){return new Promise((res,rej)=>{const r=tx('readwrite').put(book);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
+function deleteBook(id){return new Promise((res,rej)=>{const r=tx('readwrite').delete(id);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
+function id(){return 'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function naturalSort(a,b){return a.localeCompare(b,'ja',{numeric:true,sensitivity:'base'})}
+function imageFiles(files){return [...files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|gif|webp|bmp|avif|heic)$/i.test(f.name)).sort((a,b)=>naturalSort(a.webkitRelativePath||a.name,b.webkitRelativePath||b.name))}
+async function addBook(name,files){files=imageFiles(files);if(!files.length){toast('対応する画像が見つかりませんでした');return}
+ const book={id:id(),name,created:Date.now(),lastPage:0,files:files.map((f,i)=>({name:f.name,blob:f,order:i}))};
+ await saveBook(book);await renderShelf();toast(`${files.length}枚の画像を「${name}」として登録しました`)}
+$('folderBtn').onclick=()=>$('folderInput').click();
+$('filesBtn').onclick=()=>$('filesInput').click();
+$('archiveBtn').onclick=()=>$('archiveInput').click();
+$('folderInput').onchange=async e=>{const fs=[...e.target.files];if(fs.length){const paths=fs.map(f=>f.webkitRelativePath).filter(Boolean);const name=paths[0]?.split('/')[0]||'画像フォルダ';await addBook(name,fs)}e.target.value=''};
+$('filesInput').onchange=async e=>{const fs=[...e.target.files];if(fs.length)await addBook('画像作品 '+new Date().toLocaleDateString('ja-JP'),fs);e.target.value=''};
+$('archiveInput').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(!window.JSZip)throw new Error('ZIP展開ライブラリを読み込めません。インターネット接続を確認してください。');toast('ZIPを展開しています…');const zip=await JSZip.loadAsync(file);const entries=Object.values(zip.files).filter(x=>!x.dir&&/\.(jpe?g|png|gif|webp|bmp|avif)$/i.test(x.name)).sort((a,b)=>naturalSort(a.name,b.name));const fs=[];for(const ent of entries){const blob=await ent.async('blob');const ext=ent.name.split('.').pop().toLowerCase();const mime=({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',webp:'image/webp',bmp:'image/bmp',avif:'image/avif'})[ext]||'application/octet-stream';fs.push(new File([blob],ent.name.split('/').pop(),{type:mime}))}await addBook(file.name.replace(/\.(zip|cbz)$/i,''),fs)}catch(err){console.error(err);toast('ZIPの読み込みに失敗しました: '+err.message)}e.target.value=''};
+async function renderShelf(){const books=(await getAll()).sort((a,b)=>b.created-a.created);$('bookCount').textContent=books.length+'作品';const root=$('books');root.innerHTML='';if(!books.length){root.innerHTML='<div class="empty">まだ作品がありません。<br>上のボタンから画像フォルダやCBZを読み込んでください。</div>';return}
+ for(const b of books){const card=document.createElement('article');card.className='book';const cover=document.createElement('div');cover.className='cover';const img=document.createElement('img');img.alt='表紙';img.src=URL.createObjectURL(b.files[0].blob);cover.append(img);const info=document.createElement('div');info.className='bookinfo';const title=document.createElement('div');title.className='booktitle';title.textContent=b.name;const meta=document.createElement('div');meta.className='bookmeta';meta.textContent=`${b.files.length}ページ · ${Math.min((b.lastPage||0)+1,b.files.length)}ページ目`;const buttons=document.createElement('div');buttons.className='bookbuttons';const read=document.createElement('button');read.textContent='読む';read.onclick=()=>openBook(b.id);const del=document.createElement('button');del.textContent='削除';del.onclick=async()=>{if(confirm(`「${b.name}」を本棚から削除しますか？`)){await deleteBook(b.id);renderShelf()}};buttons.append(read,del);info.append(title,meta,buttons);card.append(cover,info);root.append(card)}
+}
+async function openBook(bookId){const books=await getAll();currentBook=books.find(b=>b.id===bookId);if(!currentBook)return;currentIndex=Math.max(0,Math.min(currentBook.lastPage||0,currentBook.files.length-1));currentUrls=currentBook.files.map(f=>URL.createObjectURL(f.blob));$('reader').style.display='flex';$('readerTitle').textContent=currentBook.name;showPage()}
+function showPage(){if(!currentBook)return;const total=currentBook.files.length;currentIndex=Math.max(0,Math.min(currentIndex,total-1));$('pageImage').src=currentUrls[currentIndex];$('pageCounter').textContent=`${currentIndex+1} / ${total}`;$('progressBar').style.width=((currentIndex+1)/total*100)+'%';currentBook.lastPage=currentIndex;saveBook(currentBook)}
+function next(){if(currentIndex<currentBook.files.length-1){currentIndex++;showPage()}}
+function prev(){if(currentIndex>0){currentIndex--;showPage()}}
+$('nextPage').onclick=next;$('prevPage').onclick=prev;
+$('closeReader').onclick=()=>{ $('reader').style.display='none';currentUrls.forEach(URL.revokeObjectURL);currentUrls=[];currentBook=null;renderShelf()};
+$('readerMenu').onclick=()=>toast('右綴じ・単ページ表示で動作中です');
+$('pageArea').addEventListener('touchstart',e=>{touchStartX=e.changedTouches[0].clientX;touchStartY=e.changedTouches[0].clientY},{passive:true});
+$('pageArea').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-touchStartX,dy=e.changedTouches[0].clientY-touchStartY;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.2){if(dx<0)next();else prev()}},{passive:true});
+document.addEventListener('keydown',e=>{if($('reader').style.display==='flex'){if(e.key==='ArrowLeft')prev();if(e.key==='ArrowRight')next();if(e.key==='Escape')$('closeReader').click()}});
+$('refreshBtn').onclick=renderShelf;
+(async()=>{try{db=await openDB();await renderShelf()}catch(e){console.error(e);toast('保存領域を初期化できませんでした')}})();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.error));
+</script>
+</body></html>

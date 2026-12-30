@@ -1,0 +1,10 @@
+{
+  "name": "Manga Shelf - Personal Reader",
+  "short_name": "Manga Shelf",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "description": "個人用漫画ビューア"
+}
